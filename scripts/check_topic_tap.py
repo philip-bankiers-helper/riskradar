@@ -23,8 +23,10 @@ Detection rules (deliberately strict):
 - platform must be "telegram"
 - session_start must be on/after --since (default FIRST_W2_EVIDENCE)
 - the user message must be BARE: ``[philip Bankier] yes`` (case/punct
-  tolerant) or a bare thumbs up/down ``[philip Bankier] 👍`` (variation
-  selector / skin tone / trailing punctuation tolerated). Natural
+  tolerant) or a bare polarity emoji ``[philip Bankier] 👍`` — thumbs
+  up/down, check ✅/✔, cross ❌/✖, the set living in
+  src.feedback.EMOJI_VOTES (variation selector / skin tone / trailing
+  punctuation tolerated). Natural
   one-token synonyms (y, yep, yup, yeah / n, nah, nope) are taps too —
   the token set lives in src.feedback.WORD_VOTES. Anything with extra
   words is a near-miss, reported but never recorded.
@@ -59,7 +61,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from src.delivery_log import ET, FIRST_W2_EVIDENCE  # noqa: E402
-from src.feedback import WORD_VOTES, append_feedback, normalize_vote, read_feedback  # noqa: E402
+from src.feedback import (  # noqa: E402
+    EMOJI_VOTES,
+    WORD_VOTES,
+    append_feedback,
+    normalize_vote,
+    read_feedback,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +77,13 @@ logger = logging.getLogger(__name__)
 # a longer one ("nope") could steal the match inside leading/near-miss
 # regexes even though Python backtracking recovers on the anchored ones.
 VOTE_ALT = "|".join(sorted(WORD_VOTES, key=len, reverse=True))
+# Same single-source rule for the emoji set (found 2026-12-02: the
+# emoji alternations were hand-copied 👍/👎 here, so a form added to
+# src.feedback.EMOJI_VOTES would stay invisible to this scanner —
+# exactly what happened to a bare ✅/❌). Derived, never hand-written.
+EMOJI_ALT = "|".join(
+    re.escape(emoji) for emoji in sorted(EMOJI_VOTES, key=len, reverse=True)
+)
 
 DEFAULT_SESSIONS_DIR = Path.home() / ".hermes" / "sessions"
 DEFAULT_GATEWAY_LOG = Path.home() / ".hermes" / "logs" / "agent.log"
@@ -80,14 +95,16 @@ TOPIC_LOG_SLACK = timedelta(days=1)
 
 BARE_VOTE_RE = re.compile(rf"^\[(?P<sender>[^\]]+)\]\s*(?P<vote>{VOTE_ALT})[\s.!]*$", re.IGNORECASE)
 LEADING_VOTE_RE = re.compile(rf"^\[[^]]+\]\s*(?:{VOTE_ALT})\b", re.IGNORECASE)
-# Bare thumbs up/down (optional variation selector / skin tone / trailing
-# punct) counts as a first-class tap; wordy emoji replies are near-misses.
+# Bare polarity emoji (thumbs 👍/👎, check ✅/✔, cross ❌/✖ — the set
+# lives in src.feedback.EMOJI_VOTES; optional variation selector / skin
+# tone / trailing punct) counts as a first-class tap; wordy emoji
+# replies are near-misses.
 BARE_EMOJI_RE = re.compile(
-    r"^\[(?P<sender>[^\]]+)\]\s*(?P<vote>\U0001f44d|\U0001f44e)"
+    rf"^\[(?P<sender>[^\]]+)\]\s*(?P<vote>{EMOJI_ALT})"
     r"[\ufe0f\U0001f3fb-\U0001f3ff\s.!]*$"
 )
 LEADING_EMOJI_RE = re.compile(
-    r"^\[[^]]+\]\s*(?:\U0001f44d|\U0001f44e)(?:\ufe0f|[\U0001f3fb-\U0001f3ff])?"
+    rf"^\[[^]]+\]\s*(?:{EMOJI_ALT})(?:\ufe0f|[\U0001f3fb-\U0001f3ff])?"
 )
 # Telegram quoted replies render as:
 #   [philip Bankier] [Replying to: "...quoted message..."]\n\n<actual reply>
@@ -101,11 +118,11 @@ QUOTE_ENVELOPE_RE = re.compile(
 )
 BARE_BODY_VOTE_RE = re.compile(rf"^(?P<vote>{VOTE_ALT})[\s.!]*$", re.IGNORECASE)
 BARE_BODY_EMOJI_RE = re.compile(
-    r"^(?P<vote>\U0001f44d|\U0001f44e)[\ufe0f\U0001f3fb-\U0001f3ff\s.!]*$"
+    rf"^(?P<vote>{EMOJI_ALT})[\ufe0f\U0001f3fb-\U0001f3ff\s.!]*$"
 )
 LEADING_BODY_VOTE_RE = re.compile(rf"^(?:{VOTE_ALT})\b", re.IGNORECASE)
 LEADING_BODY_EMOJI_RE = re.compile(
-    r"^(?:\U0001f44d|\U0001f44e)(?:\ufe0f|[\U0001f3fb-\U0001f3ff])?"
+    rf"^(?:{EMOJI_ALT})(?:\ufe0f|[\U0001f3fb-\U0001f3ff])?"
 )
 LOG_TS_RE = re.compile(r"^(?P<ts>\d{4}-\d{2}-\d{2}) \d{2}:\d{2}:\d{2}")
 

@@ -34,7 +34,24 @@ VALID_VOTES = ("yes", "no")
 # render, w2_status) never see the emoji form.
 THUMBS_UP = "\U0001f44d"
 THUMBS_DOWN = "\U0001f44e"
-EMOJI_VOTES = {THUMBS_UP: "yes", THUMBS_DOWN: "no"}
+# Check/cross marks are equally unambiguous polarity taps (found
+# 2026-12-02: a bare ✅/❌ was invisible to the nightly backstop — not
+# even a near-miss — the same failure class as the bare "y"/"nope" gap
+# of 2026-11-23). Both the colored forms (✅/❌) and the heavy forms
+# (✔/✖, usually followed by a variation selector, which normalize_vote
+# strips) are included so the whole class is closed, not half of it.
+CHECK_MARK = "✅"
+CROSS_MARK = "❌"
+HEAVY_CHECK_MARK = "✔"
+HEAVY_MULTIPLICATION_X = "✖"
+EMOJI_VOTES = {
+    THUMBS_UP: "yes",
+    CHECK_MARK: "yes",
+    HEAVY_CHECK_MARK: "yes",
+    THUMBS_DOWN: "no",
+    CROSS_MARK: "no",
+    HEAVY_MULTIPLICATION_X: "no",
+}
 # Variation selector + skin-tone modifiers that may trail the base emoji
 # in a bare tap ("👍️", "👍🏽") without changing its meaning.
 _EMOJI_MODIFIERS = frozenset("\ufe0f\U0001f3fb\U0001f3fc\U0001f3fd\U0001f3fe\U0001f3ff")
@@ -57,9 +74,10 @@ def normalize_vote(value: str) -> str:
     """Validate and canonicalize a vote to 'yes' or 'no'.
 
     Accepts yes/no and their natural one-token synonyms y/yep/yup/yeah,
-    n/nah/nope (case-insensitive), or a bare thumbs up/down emoji (with
-    optional variation selector / skin tone). Records always store the
-    canonical word so downstream readers never see the alias form.
+    n/nah/nope (case-insensitive), or a bare thumbs up/down, check ✅ /
+    cross ❌ emoji (with optional variation selector / skin tone).
+    Records always store the canonical word so downstream readers never
+    see the alias form.
     """
     vote = (value or "").strip().lower()
     stripped = "".join(ch for ch in vote if ch not in _EMOJI_MODIFIERS)

@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from scripts.check_topic_tap import (
+    BARE_BODY_EMOJI_RE,
     BARE_EMOJI_RE,
     BARE_VOTE_RE,
     main,
@@ -22,6 +23,7 @@ from scripts.check_topic_tap import (
     topic_active_dates,
 )
 from src.delivery_log import ET
+from src.feedback import EMOJI_VOTES, normalize_vote
 
 SENDER = "philip Bankier"
 SINCE = date(2026, 10, 1)
@@ -95,7 +97,7 @@ class TestBareVoteRegex:
 
 
 class TestBareEmojiRegex:
-    """A bare thumbs up/down is a first-class tap (same strictness as words)."""
+    """A bare polarity emoji is a first-class tap (same strictness as words)."""
 
     def test_bare_emoji_variants(self):
         for text in (
@@ -107,14 +109,43 @@ class TestBareEmojiRegex:
         ):
             assert BARE_EMOJI_RE.match(text) is not None, text
 
+    def test_bare_check_cross_variants(self):
+        """✅/❌/✔/✖ are bare taps (found 2026-12-02: invisible class)."""
+        for text in (
+            "[philip Bankier] \u2705",  # ✅
+            "[philip Bankier] \u274c",  # ❌
+            "[philip Bankier] \u2714\ufe0f",  # ✔ + VS16
+            "[philip Bankier] \u2716",  # ✖
+            "[philip Bankier]  \u2705!",  # spaces + punct
+        ):
+            assert BARE_EMOJI_RE.match(text) is not None, text
+            assert BARE_BODY_EMOJI_RE.match(text.split("] ", 1)[1].strip()) is not None, text
+
     def test_non_bare_emoji_rejected(self):
         for text in (
             "[philip Bankier] \U0001f44d but too noisy",  # extra words
             "\U0001f44d",  # no sender bracket
             "[philip Bankier] \U0001f444",  # wrong emoji
             "[philip Bankier] \U0001f44d\U0001f44d",  # doubled
+            "[philip Bankier] \u2705\u2705",  # doubled check
+            "[philip Bankier] \u274c\u2705",  # cross AND check
         ):
             assert BARE_EMOJI_RE.match(text) is None, text
+
+    def test_emoji_alt_derived_from_emoji_votes(self):
+        """Single source of truth: every EMOJI_VOTES form is recognized.
+
+        The emoji alternations were hand-copied 👍/👎 before 2026-12-02,
+        so a form added to src.feedback.EMOJI_VOTES stayed invisible to
+        this scanner (a bare ✅/❌ was not even a near-miss). Pin the
+        derivation: bare-send + canonicalize must work for EVERY emoji
+        in the set, so the regression cannot silently return.
+        """
+        for emoji, canonical in EMOJI_VOTES.items():
+            text = f"[philip Bankier] {emoji}"
+            match = BARE_EMOJI_RE.match(text)
+            assert match is not None, f"emoji {emoji!r} not recognized as bare tap"
+            assert normalize_vote(match.group("vote")) == canonical
 
 
 class TestScanSessions:
@@ -246,6 +277,30 @@ class TestScanSessions:
         assert candidates[0]["vote"] == "yes"  # canonical word, not the emoji
         assert near == []
 
+    def test_bare_check_cross_taps_are_candidates(self, tmp_path):
+        """Bare ✅/❌ are found and canonicalized (2026-12-02 class fix).
+
+        Before tonight these forms were INVISIBLE — not candidates, not
+        near-misses — so a real tap in them would have stalled W2 on
+        evidence nobody could see.
+        """
+        write_session(
+            tmp_path,
+            "session_check.json",
+            messages=[user("[philip Bankier] \u2705")],
+            mtime=datetime(2026, 10, 2, 16, 45),
+        )
+        write_session(
+            tmp_path,
+            "session_cross.json",
+            messages=[user("[philip Bankier] \u274c")],
+            mtime=datetime(2026, 10, 2, 16, 46),
+        )
+        candidates, near, mismatches = scan_sessions(tmp_path, since=SINCE, sender=SENDER)
+        assert [c["vote"] for c in candidates] == ["yes", "no"]
+        assert near == []
+        assert mismatches == []
+
     def test_wordy_emoji_reply_is_near_miss_not_candidate(self, tmp_path):
         write_session(
             tmp_path,
@@ -293,6 +348,24 @@ class TestQuotedReplyTaps:
         candidates, near, mismatches = scan_sessions(tmp_path, since=SINCE, sender=SENDER)
         assert len(candidates) == 1
         assert candidates[0]["vote"] == "yes"  # canonical word, not the emoji
+        assert near == []
+
+    def test_quoted_check_cross_taps_are_candidates(self, tmp_path):
+        """Quoted ✅/❌ replies were body-invisible before 2026-12-02."""
+        write_session(
+            tmp_path,
+            "session_quote_check.json",
+            messages=[user(f"[philip Bankier] {self.SUMMARY_QUOTE}\n\n\u2705")],
+            mtime=datetime(2026, 10, 2, 16, 45),
+        )
+        write_session(
+            tmp_path,
+            "session_quote_cross.json",
+            messages=[user(f"[philip Bankier] {self.SUMMARY_QUOTE}\n\n\u2714\ufe0f")],
+            mtime=datetime(2026, 10, 2, 16, 46),
+        )
+        candidates, near, mismatches = scan_sessions(tmp_path, since=SINCE, sender=SENDER)
+        assert [c["vote"] for c in candidates] == ["yes", "yes"]
         assert near == []
 
     def test_quoted_no_tap_is_candidate(self, tmp_path):
@@ -673,6 +746,19 @@ class TestSenderMismatches:
         assert candidates == []
         assert len(mismatches) == 1
         assert mismatches[0]["vote"] == "no"  # emoji canonicalized
+
+    def test_bare_check_from_other_sender_is_mismatch(self, tmp_path):
+        """A renamed Philip tapping ✅ is visible as a mismatch (2026-12-02)."""
+        write_session(
+            tmp_path,
+            "session_check_other.json",
+            messages=[user("[Philip B.] \u2705")],
+            mtime=datetime(2026, 10, 2, 16, 45),
+        )
+        candidates, near, mismatches = scan_sessions(tmp_path, since=SINCE, sender=SENDER)
+        assert candidates == []
+        assert len(mismatches) == 1
+        assert mismatches[0]["vote"] == "yes"  # ✅ canonicalized
 
     def test_right_sender_tap_is_not_a_mismatch(self, tmp_path):
         write_session(

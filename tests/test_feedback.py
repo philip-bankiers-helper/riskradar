@@ -134,13 +134,28 @@ class TestFeedbackModule:
 
 
 class TestEmojiVotes:
-    """A bare thumbs up/down is a first-class tap; records stay words."""
+    """A bare polarity emoji is a first-class tap; records stay words."""
 
     def test_bare_emoji_canonicalized(self):
         assert normalize_vote("\U0001f44d") == "yes"
         assert normalize_vote("\U0001f44e") == "no"
         assert normalize_vote("\U0001f44d\ufe0f") == "yes"  # variation selector
         assert normalize_vote("\U0001f44e\U0001f3fd") == "no"  # skin tone
+
+    def test_check_cross_emoji_canonicalized(self):
+        """Bare ✅/❌/✔/✖ are taps (found 2026-12-02: invisible class)."""
+        assert normalize_vote("\u2705") == "yes"  # ✅
+        assert normalize_vote("\u274c") == "no"  # ❌
+        assert normalize_vote("\u2714\ufe0f") == "yes"  # ✔ + VS16
+        assert normalize_vote("\u2716") == "no"  # ✖
+        assert normalize_vote("\u2705\ufe0f") == "yes"  # VS16 tolerated
+
+    def test_check_cross_written_as_canonical_word(self, tmp_path: Path):
+        log = tmp_path / "feedback_log.jsonl"
+        append_feedback(log, vote="\u2705", et_date="2026-12-02")
+        append_feedback(log, vote="\u274c", et_date="2026-12-03")
+        records = read_feedback(log)
+        assert [r["vote"] for r in records] == ["yes", "no"]
 
     def test_emoji_written_as_canonical_word(self, tmp_path: Path):
         log = tmp_path / "feedback_log.jsonl"
@@ -150,7 +165,14 @@ class TestEmojiVotes:
         assert fb["vote"] == "yes"  # downstream readers never see the emoji
 
     def test_emoji_with_junk_rejected(self):
-        for bad in ("\U0001f44d\U0001f44d", "yes \U0001f44d", "\U0001f44d!", "\U0001f444"):
+        for bad in (
+            "\U0001f44d\U0001f44d",
+            "yes \U0001f44d",
+            "\U0001f44d!",
+            "\U0001f444",
+            "\u2705\u274c",  # check AND cross in one message: not a bare tap
+            "no \u2705",
+        ):
             with pytest.raises(ValueError):
                 normalize_vote(bad)
 
@@ -211,7 +233,8 @@ class TestSummaryRendering:
         manager = AlertManager()
         msg = await self._send(manager)
         assert (
-            "Reply <b>YES</b> / <b>NO</b> (or \U0001f44d / \U0001f44e) in this topic." in msg
+            "Reply <b>YES</b> / <b>NO</b>"
+            " (or \U0001f44d / \U0001f44e / \u2705 / \u274c) in this topic." in msg
         )
 
     async def test_summary_renders_emoji_tap_recorded_as_word(self, tmp_path: Path):

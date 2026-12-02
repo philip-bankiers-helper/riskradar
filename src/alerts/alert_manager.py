@@ -315,7 +315,7 @@ class AlertManager:
                 )
         msg += (
             "\n\nWas this useful? Reply <b>YES</b> / <b>NO</b>"
-            " (or \U0001f44d / \U0001f44e) in this topic."
+            " (or \U0001f44d / \U0001f44e / \u2705 / \u274c) in this topic."
         )
 
         # Data quality
