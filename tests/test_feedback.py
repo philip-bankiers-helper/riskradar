@@ -150,6 +150,14 @@ class TestEmojiVotes:
         assert normalize_vote("\u2716") == "no"  # ✖
         assert normalize_vote("\u2705\ufe0f") == "yes"  # VS16 tolerated
 
+    def test_plain_ballot_emoji_canonicalized(self):
+        """Bare ✓/✗/☑/☒ are taps (found 2026-12-03 by the audit probe)."""
+        assert normalize_vote("\u2713") == "yes"  # ✓
+        assert normalize_vote("\u2717") == "no"  # ✗
+        assert normalize_vote("\u2611\ufe0f") == "yes"  # ☑ + VS16
+        assert normalize_vote("\u2612") == "no"  # ☒
+        assert normalize_vote("\u2713\ufe0f") == "yes"  # VS16 tolerated
+
     def test_check_cross_written_as_canonical_word(self, tmp_path: Path):
         log = tmp_path / "feedback_log.jsonl"
         append_feedback(log, vote="\u2705", et_date="2026-12-02")

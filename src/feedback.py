@@ -37,20 +37,32 @@ THUMBS_DOWN = "\U0001f44e"
 # Check/cross marks are equally unambiguous polarity taps (found
 # 2026-12-02: a bare ✅/❌ was invisible to the nightly backstop — not
 # even a near-miss — the same failure class as the bare "y"/"nope" gap
-# of 2026-11-23). Both the colored forms (✅/❌) and the heavy forms
-# (✔/✖, usually followed by a variation selector, which normalize_vote
-# strips) are included so the whole class is closed, not half of it.
+# of 2026-11-23). The whole glyph family is included — colored (✅/❌),
+# heavy (✔/✖, usually followed by a variation selector, which
+# normalize_vote strips), plain (✓/✗), and ballot-box (☑/☒) forms —
+# because the plain and ballot members were the 2026-12-03 finding of
+# the mechanical invisibility probe (scripts/tap_surface_audit.py):
+# still invisible even after the 12-02 fix. The class closes as a
+# family, not glyph-by-glyph.
 CHECK_MARK = "✅"
 CROSS_MARK = "❌"
 HEAVY_CHECK_MARK = "✔"
 HEAVY_MULTIPLICATION_X = "✖"
+PLAIN_CHECK_MARK = "✓"
+PLAIN_CROSS_MARK = "✗"
+BALLOT_CHECK_MARK = "☑"
+BALLOT_CROSS_MARK = "☒"
 EMOJI_VOTES = {
     THUMBS_UP: "yes",
     CHECK_MARK: "yes",
     HEAVY_CHECK_MARK: "yes",
+    PLAIN_CHECK_MARK: "yes",
+    BALLOT_CHECK_MARK: "yes",
     THUMBS_DOWN: "no",
     CROSS_MARK: "no",
     HEAVY_MULTIPLICATION_X: "no",
+    PLAIN_CROSS_MARK: "no",
+    BALLOT_CROSS_MARK: "no",
 }
 # Variation selector + skin-tone modifiers that may trail the base emoji
 # in a bare tap ("👍️", "👍🏽") without changing its meaning.
