@@ -6,8 +6,8 @@ RiskRadar is a portfolio risk monitor that scores heat across six real holdings 
 
 ## What is currently happening
 
-W2 stays open only on Philip's first tap (payload leg 61/61 green); delivery streak is 17 consecutive scheduled days through 2026-11-30, suite 482 passed, and Monday's missed nightly run (gateway fast-forward) is now mechanically detectable via scripts/runner_gaps.py.
+W2 stays open only on Philip's first tap (payload leg 62/62 green); delivery streak is 18 consecutive scheduled days through 2026-12-01, all four alert episodes closed clean, suite 489 passed, and the 12-02 record gap (budget-dead run) was reconstructed tonight.
 
 ## What you can do next
 
-Philip: reply YES or NO (bare word, 👍/👎, or quoted reply) in topic 4799 to flip W2; otherwise the loop verifies day-76 tonight, runs Friday gates 2026-12-04, and lands scorecard #11 on Monday 2026-12-07.
+Philip: reply YES or NO (bare word/alias, 👍/👎, ✅/❌/✔/✖, or quoted reply) in topic 4799 to flip W2; otherwise the loop verifies day-77 tonight, runs Friday gates 2026-12-04, and lands scorecard #11 on Monday 2026-12-07.
